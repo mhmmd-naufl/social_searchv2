@@ -2,64 +2,49 @@
 
 [![CI](https://github.com/mhmmd-naufl/social_searchv2/actions/workflows/ci.yml/badge.svg)](https://github.com/mhmmd-naufl/social_searchv2/actions/workflows/ci.yml)
 
-Aplikasi yang saya bangun untuk mencari konten TikTok lalu membaca sentimen
-komentarnya. Versi awalnya saya kerjakan saat **magang semester**; versi di
-repositori ini sudah saya susun ulang dan saya perbarui untuk portofolio.
+Pencarian konten TikTok dengan analisis sentimen komentar berbasis leksikon
+Bahasa Indonesia. Versi awal dibangun saat **magang semester**, lalu disusun
+ulang dan diperbarui sebagai proyek portofolio.
 
 ---
 
-## Cerita singkat
+## Awalnya
 
-Waktu magang saya diberi tugas membuat alat bantu analisis komentar TikTok.
-Saya rakit versi pertama dengan Selenium, leksikon bahasa Indonesia buatan
-sendiri, dan MongoDB. Setelah magang selesai, saya meninjau ulang kodenya dan
-memutuskan banyak hal tidak lagi saya sukai: chromedriver yang harus dipasang
-manual, job yang hanya hidup di memori, dan UI yang belum nyaman dipakai.
+Aplikasi ini mulanya memakai Selenium, leksikon Sastrawi, dan MongoDB. Job
+scraping hidup di memori proses, dan halaman hasil hanya menampilkan satu video
+per kartu tanpa ringkasan keseluruhan.
 
-Jadi saya bangun ulang bagian-bagian itu. Yang Anda lihat di sini adalah hasil
-penyempurnaan tersebut — bukan versi magang yang dibiarkan apa adanya.
+Beberapa waktu kemudian kode ditinjau lagi. Beberapa keputusan lama sudah tidak
+nyaman dipertahankan: chromedriver wajib dipasang manual, job hilang saat
+proses restart, dan alur pakainya masih kaku. Bagian-bagian itu lalu dibangun
+kembali. Versi di repositori ini adalah hasil penyempurnaan itu — bukan versi
+magang yang dibiarkan apa adanya.
 
-## Yang saya kerjakan
+## Yang berubah
 
-**Dulu (versi magang):**
+| Dulu | Sekarang |
+|---|---|
+| Selenium + chromedriver manual | Playwright, browser otomatis |
+| Job di memori proses | Redis + Celery, worker terpisah |
+| Env dibaca manual | pydantic-settings |
+| Scraping saja | Ada halaman `/upload` untuk CSV/JSON |
+| Leksikon saja | Leksikon + Insight AI (Groq/OpenRouter), cache MongoDB |
+| Kartu per video | Ringkasan global, urutan hasil, pagination komentar, panel progres + minigame |
+| Leksikon dasar | Ditambah slang dan emoji dari komentar nyata |
+| Test seadanya | pytest, Ruff, ESLint, CI |
 
-- Scraping dengan Selenium + chromedriver manual.
-- Analisis sentimen berbasis leksikon dan Sastrawi.
-- Job scraping berjalan di memori proses.
-- Tampilan hasil per video, tanpa ringkasan keseluruhan.
+## Pertimbangan teknis
 
-**Sekarang (versi portofolio):**
+- **Playwright menggantikan Selenium** — tidak ada lagi path chromedriver yang
+  perlu disiapkan, dan selector TikTok yang sering berubah lebih mudah dijaga.
+- **Scraping dipisah dari API** — ketika TikTok memblokir atau cookie
+  kedaluwarsa, yang terdampak hanya worker, bukan web app.
+- **Jalur upload disediakan** — scraping tidak selalu bisa diandalkan, jadi
+  analisis komentar juga bisa masuk lewat CSV/JSON tanpa login TikTok.
+- **Leksikon tetap inti, LLM sebagai pelengkap** — analisis dasar cepat dan
+  gratis; model bahasa dipakai hanya untuk merangkum tema.
 
-- Saya ganti Selenium dengan **Playwright** — browser dan driver diunduh
-  otomatis, tidak ada lagi path chromedriver yang saya set manual.
-- Saya tambahkan **Redis + Celery** sebagai worker terpisah, supaya scraping
-  tidak mengganggu API dan state job tidak hilang saat proses restart.
-- Saya pindahkan konfigurasi ke **pydantic-settings** agar enverna tervalidasi.
-- Saya tambahkan **halaman `/upload`** — pengguna bisa menganalisis komentar
-  dari CSV/JSON tanpa login TikTok sama sekali. Ini saya masukkan karena
-  scraping bukan satu-satunya jalan, dan sering kena captcha.
-- Saya tambahkan **Insight AI** (Groq/OpenRouter) untuk merangkum tema komentar,
-  dengan cache di MongoDB agar tidak memanggil LLM berkali-kali.
-- Saya rapikan UI: ringkasan global, urutan hasil, pagination komentar, panel
-  progres dengan minigame saat menunggu scraping, dan tampilan mobile.
-- Saya perbaiki leksikon untuk slang dan emoji yang sering saya temukan di
-  komentar nyata (`thebest`, `mntp`, `👍`, `👎`, dan lain-lain).
-- Saya lengkapi test, Ruff, ESLint, dan CI.
-
-## Keputusan yang saya ambil
-
-- **Playwright, bukan Selenium.** Alasan praktisnya: saya tidak ingin pengguna
-  repot memasang driver. Playwright juga lebih stabil untuk selector TikTok
-  yang sering berubah.
-- **Worker terpisah.** Saya sengaja memisahkan scraping dari API. Ketika TikTok
-  memblokir atau cookie kedaluwarsa, yang terdampak hanya worker, bukan web app.
-- **Upload sebagai fallback.** Saya tidak ingin aplikasi ini bergantung penuh
-  pada cookie. Jadi saya sediakan jalur analisis yang sepenuhnya legal dan
-  selalu bisa dipakai.
-- **Leksikon tetap utama, LLM sebagai pelengkap.** Saya mempertahankan analisis
-  leksikon karena cepat dan gratis; LLM saya pakai hanya untuk insight tematis.
-
-## Stack yang saya pakai
+## Stack
 
 | Layer | Teknologi |
 |---|---|
@@ -71,7 +56,7 @@ penyempurnaan tersebut — bukan versi magang yang dibiarkan apa adanya.
 | Kualitas | pytest, Ruff, ESLint, GitHub Actions |
 | Deploy | Docker Compose, Fly.io, Vercel, MongoDB Atlas |
 
-## Cara saya jalankan
+## Menjalankan
 
 ```bash
 # Docker Compose
@@ -101,10 +86,10 @@ npm run dev
 ```
 
 Frontend di `http://localhost:5173`, API di `http://localhost:8000/docs`.
-Kalau port 8000 dipakai aplikasi lain, saya jalankan backend dengan
-`--port 8002` dan mengubah `VITE_API_URL` di `frontend/.env`.
+Jika port 8000 dipakai aplikasi lain, jalankan backend dengan `--port 8002`
+dan ubah `VITE_API_URL` di `frontend/.env`.
 
-## Endpoint yang saya sediakan
+## Endpoint
 
 | Method | Endpoint | Fungsi |
 |---|---|---|
@@ -118,7 +103,7 @@ Kalau port 8000 dipakai aplikasi lain, saya jalankan backend dengan
 | `GET` | `/analyze/{upload_id}` | Ambil ulang hasil upload |
 | `GET` | `/docs` | Swagger UI |
 
-## Test yang saya jalankan
+## Pengujian
 
 ```bash
 cd backend
@@ -130,15 +115,19 @@ npm run lint
 npm run build
 ```
 
-## Hal yang masih saya perhatikan
+## Yang perlu diketahui
 
-- Cookie TikTok sensitif dan cepat kedaluwarsa. Saya simpan di
-  `backend/app/cookies.json` yang sudah saya masukkan ke `.gitignore`.
-- Scraping bergantung pada struktur halaman TikTok dan kadang terkena captcha.
-  Untuk demo, saya lebih sering pakai data contoh dari `python seed_demo.py`
-  atau halaman `/upload`.
-- Mode headless (`HEADLESS=1`) saya jadikan default agar browser tidak muncul;
-  kalau mulai sering diblokir, saya tinggal balik ke `0` saat develop.
+- Cookie TikTok sensitif dan cepat kedaluwarsa; disimpan di
+  `backend/app/cookies.json` yang sudah masuk `.gitignore`.
+- Scraping bergantung pada struktur halaman TikTok dan kadang kena captcha.
+  Untuk demo, data contoh bisa dimuat lewat `python seed_demo.py`, atau pakai
+  halaman `/upload`.
+- `HEADLESS=1` adalah default agar browser tidak muncul. Jika mulai sering
+  diblokir, ubah ke `0` saat development.
 
-Dokumentasi lain yang saya tulis: [panduan deploy](DEPLOYMENT.md) dan
+## Penulis
+
+Muhammad Naufal Aulia — [github.com/mhmmd-naufl](https://github.com/mhmmd-naufl)
+
+Dokumentasi lain: [panduan deploy](DEPLOYMENT.md) dan
 [catatan data scraping](DATA_NOTICE.md).
