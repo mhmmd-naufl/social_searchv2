@@ -5,6 +5,7 @@ import "./index.css";
 import App from "./App";
 import Hasil from "./Hasil";
 import Detail from "./Detail";
+import Upload from "./Upload";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <BrowserRouter>
@@ -12,6 +13,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
       <Route path="/" element={<App />} />
       <Route path="/hasil" element={<Hasil />} />
       <Route path="/detail/:video_id" element={<Detail />} />
+      <Route path="/upload" element={<Upload />} />
     </Routes>
   </BrowserRouter>
 );

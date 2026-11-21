@@ -24,17 +24,21 @@ STEMMER = StemmerFactory().create_stemmer()
 # Emoji dipertahankan karena sebagian ada di leksikon.
 EMOJI_RE = re.compile(
     "["
-    "\U0001F300-\U0001FAFF"
+    # 1F000-1FAFF mencakup jempol (👍 U+1F44D), jari (👎), dan emoji wajah.
+    "\U0001F000-\U0001FAFF"
     "\U00002600-\U000027BF"
     "\U0001F1E6-\U0001F1FF"
-    "\U0001F900-\U0001F9FF"
+    "\uFE0F"  # variation selector pada emoji seperti ❤️
     "]+",
     flags=re.UNICODE,
 )
 
 SLANG = {
     "bgt": "sangat", "bngt": "sangat", "banget": "sangat",
+    "bangeet": "sangat", "bangett": "sangat",
     "bgus": "bagus", "bq": "bagus", "mantul": "mantap",
+    "mantapp": "mantap", "mntp": "mantap",
+    "mmg": "memang", "mwg": "memang",
     "gak": "tidak", "nggak": "tidak", "ga": "tidak", "ngga": "tidak",
     "kaga": "tidak", "tdk": "tidak", "jgn": "jangan", "blm": "belum",
     "sy": "saya", "sya": "saya", "org": "orang",
@@ -65,7 +69,10 @@ lexicon = {
     'harmonis': 1, 'penuh kasih': 1, 'sayang': 1, 'peduli': 1, 'empati': 1,
     'berbudi': 1, 'agung': 1, 'mengagumkan': 1, 'fenomenal': 1, 'luar biasa': 1,
     'spektakuler': 1, 'memesona': 1,
-    '🤣': 1, '😂': 1, '😭': 1, '🥰': 1, 'semangat': 1,
+    'thebest': 1, 'the best': 1, 'nomor satu': 1,
+    '🤣': 1, '😂': 1, '😭': 1, '🥰': 1, '😍': 1, '🤩': 1,
+    '👍': 1, '👍🏽': 1, '❤': 1, '💕': 1, '🔥': 1, '🙌': 1,
+    'semangat': 1,
 
     # negatif
     'sakit': -1, 'sedih': -1, 'cemas': -1, 'khawatir': -1, 'bodoh': -1, 'tolol': -1,
@@ -85,6 +92,7 @@ lexicon = {
     'tertutup': -1, 'terisolasi': -1, 'terasing': -1, 'jelek': -1, 'buruk': -1, 'benci': -1,
     'kesal': -1, 'marah': -1, 'kecewa': -1, 'parah': -1, 'rugi': -1,
     'tidak_suka': -1, 'negatif': -1, 'sampah': -1,
+    '👎': -1, '😡': -1, '🤬': -1, '😠': -1,
 
     # netral
     'biasa': 0, 'lumayan': 0, 'cukup': 0, 'ok': 0, 'standar': 0, 'normal': 0,

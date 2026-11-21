@@ -7,6 +7,15 @@ services:
     volumes:
       - mongo_data:/data/db
 
+  # Redis 7 dipakai sebagai broker & result backend Celery di produksi.
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
   backend:
     build: ./backend
     restart: unless-stopped
@@ -16,10 +25,34 @@ services:
       COLLECTION_NAME: videos
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
       USE_KBBI_LEXICON: ${USE_KBBI_LEXICON:-0}
+      LLM_PROVIDER: ${LLM_PROVIDER:-groq}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
     ports:
       - "8000:8000"
     depends_on:
       - mongo
+      - redis
+
+  # Worker scraping terpisah (arsitektur produksi): tetap jalan meski API
+  # restart. Cookie/captcha diisolasi di sini, tidak mengganggu web app.
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    command: celery -A app.celery_app.celery worker --loglevel=info --pool=solo --concurrency=1
+    environment:
+      MONGO_URI: mongodb://mongo:27017
+      DB_NAME: new_tiktok_db
+      COLLECTION_NAME: videos
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      HEADLESS: "1"
+      TIKTOK_COOKIES_JSON: ${TIKTOK_COOKIES_JSON:-}
+    depends_on:
+      - mongo
+      - redis
 
   frontend:
     build:
@@ -34,3 +67,4 @@ services:
 
 volumes:
   mongo_data:
+  redis_data:

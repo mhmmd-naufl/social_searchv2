@@ -6,12 +6,16 @@ import {
   FaCalendarAlt,
   FaClock,
   FaTrash,
+  FaFileUpload,
 } from "react-icons/fa";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import "./Home.css";
+
+const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/+$/, "");
 
 function App() {
   const [keyword, setKeyword] = useState("");
+  const [suggestions, setSuggestions] = useState([]);
   const [history, setHistory] = useState([]);
   const [showHistory, setShowHistory] = useState(false);
   const [date, setDate] = useState("");
@@ -35,7 +39,7 @@ function App() {
     };
 
     updateTime();
-    const interval = setInterval(updateTime, 1000);
+    const interval = setInterval(updateTime, 30_000);
     return () => clearInterval(interval);
   }, []);
 
@@ -46,6 +50,24 @@ function App() {
     } catch {
       setHistory([]);
     }
+  }, []);
+
+  // Keyword yang sudah ada datanya → langsung tampil tanpa scraping.
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_URL}/keywords`)
+      .then((response) => (response.ok ? response.json() : { data: [] }))
+      .then((body) => {
+        if (!active) return;
+        const items = Array.isArray(body.data) ? body.data : [];
+        // Utamakan yang punya komentar agar hasil tidak kosong.
+        const ready = items.filter((item) => item.comments > 0);
+        setSuggestions(ready.length > 0 ? ready : items);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Tutup dropdown saat klik di luar area riwayat.
@@ -70,8 +92,10 @@ function App() {
     setHistory(updatedHistory);
 
     sessionStorage.setItem("lastKeyword", trimmed);
+    localStorage.setItem("lastKeyword", trimmed);
     setShowHistory(false);
-    navigate("/hasil");
+    // Keyword di URL membuat halaman hasil bisa di-refresh / di-bookmark.
+    navigate(`/hasil?keyword=${encodeURIComponent(trimmed)}`);
   };
 
   const handleSubmit = (event) => {
@@ -155,7 +179,11 @@ function App() {
             type="text"
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
-            placeholder="Contoh: banyuwangi, tetangga, kominfo"
+            placeholder={
+              suggestions.length > 0
+                ? `Contoh: ${suggestions[0].keyword}`
+                : "Contoh: banyuwangi, tetangga, kominfo"
+            }
             aria-label="Kata kunci pencarian"
             autoComplete="off"
           />
@@ -164,6 +192,30 @@ function App() {
             {!loading && <FaArrowRight aria-hidden="true" />}
           </button>
         </form>
+
+        <Link to="/upload" className="upload-link">
+          <FaFileUpload aria-hidden="true" />
+          Punya komentar sendiri? Analisis tanpa scraping
+        </Link>
+
+        {suggestions.length > 0 && (
+          <div className="recent-searches suggestions">
+            <span className="recent-label">Data siap — langsung tampil, tanpa scraping</span>
+            <div className="recent-chips">
+              {suggestions.map((item) => (
+                <button
+                  type="button"
+                  key={item.keyword}
+                  onClick={() => runSearch(item.keyword)}
+                  title={`${item.videos} video · ${item.comments} komentar`}
+                >
+                  {item.keyword}
+                  <small>{item.comments} komentar</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {history.length > 0 && (
           <div className="recent-searches">

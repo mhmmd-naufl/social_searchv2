@@ -30,7 +30,20 @@ def main():
     collection.create_index("keyword")
     collection.create_index("video_id")
 
+    # Hitung ulang sentimen memakai leksikon terbaru. Data contoh lama
+    # menyimpan label statis, sehingga perbaikan leksikon tidak otomatis
+    # terlihat sampai di-seed ulang.
+    from app.analysis.analysis_comment import analyze_comments_from_data, lexicon
+
     for document in documents:
+        texts = [
+            comment.get("text", "")
+            for comment in document.get("comment_analyzed", [])
+            if comment.get("text")
+        ]
+        if texts:
+            document["comment_analyzed"] = analyze_comments_from_data(texts, lexicon)
+
         collection.update_one(
             {"video_id": document.get("video_id")},
             {"$set": document},

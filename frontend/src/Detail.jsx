@@ -14,6 +14,8 @@ import {
   FaCalendarAlt,
   FaCommentDots,
   FaInfoCircle,
+  FaRobot,
+  FaLightbulb,
 } from "react-icons/fa";
 import "./Detail.css";
 
@@ -36,6 +38,31 @@ function Detail() {
   const [video, setVideo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [sortType, setSortType] = useState("terbaru");
+  const [insight, setInsight] = useState(null);
+  const [insightLoading, setInsightLoading] = useState(false);
+  const [insightError, setInsightError] = useState(null);
+  const [visibleCount, setVisibleCount] = useState(8);
+
+  useEffect(() => {
+    if (!video?.video_id) return undefined;
+    setInsight(null);
+    setInsightError(null);
+    setInsightLoading(true);
+    const fetchInsights = async () => {
+      try {
+        const response = await fetch(`${API_URL}/video/${video.video_id}/insights`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        setInsight(data.data || null);
+      } catch {
+        setInsightError("Insight AI tidak tersedia saat ini.");
+      } finally {
+        setInsightLoading(false);
+      }
+    };
+    fetchInsights();
+    return undefined;
+  }, [video?.video_id]);
 
   useEffect(() => {
     setLoading(true);
@@ -105,6 +132,14 @@ function Detail() {
     if (sortType === "terbaru") return comments;
     return comments.filter((comment) => comment.sentiment === sortType);
   }, [comments, sortType]);
+
+  // Reset pagination saat filter/video berganti.
+  useEffect(() => {
+    setVisibleCount(8);
+  }, [sortType, video_id]);
+
+  const shownComments = visibleComments.slice(0, visibleCount);
+  const remainingComments = visibleComments.length - shownComments.length;
 
   if (loading) {
     return (
@@ -188,9 +223,11 @@ function Detail() {
               <p className="detail-desc">{video.desc}</p>
 
               <div className="meta-row">
-                <span>
-                  <FaCalendarAlt aria-hidden="true" /> {video.tanggal_upload || "Tanggal tidak tersedia"}
-                </span>
+                {video.tanggal_upload && (
+                  <span>
+                    <FaCalendarAlt aria-hidden="true" /> {video.tanggal_upload}
+                  </span>
+                )}
                 <span>
                   <FaCommentDots aria-hidden="true" /> {total} komentar
                 </span>
@@ -233,7 +270,7 @@ function Detail() {
                 <p className="muted">Tidak ada komentar pada filter ini.</p>
               ) : (
                 <div className="comment-list">
-                  {visibleComments.map((comment, index) => (
+                  {shownComments.map((comment, index) => (
                     <div key={index} className={`comment-item ${comment.sentiment}`}>
                       <span className={`dot ${comment.sentiment}`} aria-hidden="true" />
                       <p>{comment.text}</p>
@@ -244,10 +281,89 @@ function Detail() {
                   ))}
                 </div>
               )}
+
+              {remainingComments > 0 && (
+                <button
+                  type="button"
+                  className="load-more"
+                  onClick={() => setVisibleCount((count) => count + 8)}
+                >
+                  Tampilkan {Math.min(8, remainingComments)} komentar lagi
+                </button>
+              )}
             </div>
           </section>
 
           <aside className="detail-side">
+            {(insightLoading || insight || insightError) && (
+              <div className="detail-card insight-card">
+                <div className="insight-head">
+                  <span className="eyebrow">INSIGHT AI</span>
+                  <h2>
+                    <FaLightbulb aria-hidden="true" /> Analisis tematis
+                  </h2>
+                  <div className="insight-mini-stats">
+                    <span className={`dominant-badge ${dominant}`}>
+                      Dominan: <strong>{dominant}</strong>
+                    </span>
+                    <small>
+                      {positif} positif · {negatif} negatif · {netral} netral
+                    </small>
+                  </div>
+                </div>
+
+                {insightLoading && (
+                  <div className="insight-skeleton" aria-label="Memuat insight">
+                    <div className="skeleton-line" />
+                    <div className="skeleton-line" />
+                    <div className="skeleton-line short" />
+                  </div>
+                )}
+
+                {insightError && !insightLoading && (
+                  <p className="insight-error">{insightError}</p>
+                )}
+
+                {insight && !insightLoading && (
+                  <>
+                    {insight.summary && <p className="insight-summary">{insight.summary}</p>}
+
+                    {Array.isArray(insight.themes) && insight.themes.length > 0 && (
+                      <ul className="theme-list" aria-label="Tema utama">
+                        {insight.themes.map((theme, index) => (
+                          <li key={index} className="theme-item">
+                            <div className="theme-row">
+                              <span className="theme-title">{theme.title}</span>
+                              <span className="theme-share">{theme.share}%</span>
+                            </div>
+                            <div className="theme-bar" aria-hidden="true">
+                              <span style={{ width: `${Math.min(100, Number(theme.share) || 0)}%` }} />
+                            </div>
+                            {theme.description && (
+                              <p className="theme-desc">{theme.description}</p>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    {Array.isArray(insight.highlights) && insight.highlights.length > 0 && (
+                      <div>
+                        <span className="eyebrow">KUTIPAN</span>
+                        <ul className="highlight-list">
+                          {insight.highlights.map((quote, index) => (
+                            <li key={index}>
+                              <FaRobot aria-hidden="true" /> {quote}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+
             <div className="detail-card summary-card">
               <span className="eyebrow">RINGKASAN</span>
               <h2>Sentimen audiens</h2>

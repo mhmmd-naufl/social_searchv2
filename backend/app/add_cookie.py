@@ -1,25 +1,27 @@
-import json
-import time
+"""Injeksi cookie ke Playwright browser.
+
+Menggantikan versi Selenium ``add_cookies_to_driver``. Cookie tetap dibaca
+dari env/file (lihat ``cookies.py``) dan di-normalisasi ke format Playwright
+di ``playwright_driver._cookie_to_playwright``.
+"""
+
+import logging
+
+from .playwright_driver import ScraperBrowser
+
+logger = logging.getLogger(__name__)
 
 
-def add_cookies_to_driver(driver, cookies_str):
+def add_cookies_to_browser(browser: ScraperBrowser, cookies_str) -> None:
+    """Tambahkan daftar cookie ke browser lalu muat ulang halaman.
+
+    ``cookies_str`` adalah list dict (format export cookie Chrome/JSON).
+    Kosong → lanjut tanpa cookie (mode guest).
+    """
     if not cookies_str:
-        print("Peringatan: `cookies_str` kosong. Melanjutkan tanpa menambahkan cookies.")
+        logger.info("Peringatan: `cookies_str` kosong. Melanjutkan tanpa menambahkan cookies.")
         return
-
     try:
-        cookies_list = cookies_str
-        driver.get("https://www.tiktok.com/")
-        print("Menambahkan cookies...")
-        for cookie_dict in cookies_list:
-            cookie_to_add = {k: v for k, v in cookie_dict.items() if k in ['name', 'value', 'domain', 'path', 'expiry', 'secure', 'httpOnly']}
-            if 'expirationDate' in cookie_dict:
-                cookie_to_add['expiry'] = int(cookie_dict['expirationDate'])
-            driver.add_cookie(cookie_to_add)
-        print("Cookies berhasil ditambahkan. Memuat ulang halaman.")
-        driver.get("https://www.tiktok.com/")
-        time.sleep(3)
-    except json.JSONDecodeError:
-        print("Error: `cookies_str` bukan JSON yang valid. Pastikan formatnya benar.")
-    except Exception as e:
-        print(f"Peringatan: Gagal menambahkan cookies. Error: {e}")
+        browser.add_cookies(cookies_str)
+    except Exception as exc:
+        logger.warning("Peringatan: Gagal menambahkan cookies. Error: %s", exc)

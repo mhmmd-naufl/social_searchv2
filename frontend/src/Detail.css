@@ -118,9 +118,22 @@
 .comment-list {
   display: grid;
   gap: 8px;
-  max-height: 460px;
-  overflow-y: auto;
-  padding-right: 4px;
+}
+
+.load-more {
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.load-more:hover {
+  background: var(--accent-soft);
 }
 
 .comment-item {
@@ -160,6 +173,139 @@
   font-size: 13px;
   line-height: 1.55;
   overflow-wrap: anywhere;
+}
+
+/* Insight AI */
+.insight-card {
+  background: linear-gradient(180deg, #eef2ff 0%, var(--surface) 60%);
+}
+
+.insight-head h2 {
+  margin: 8px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 19px;
+  letter-spacing: -0.025em;
+}
+
+.insight-head h2 svg {
+  color: var(--accent);
+}
+
+.insight-mini-stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+
+.insight-mini-stats .dominant-badge {
+  margin: 0;
+}
+
+.insight-mini-stats small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.insight-skeleton {
+  display: grid;
+  gap: 10px;
+}
+
+.insight-error {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.insight-summary {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #374151;
+}
+
+.theme-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.theme-item {
+  display: grid;
+  gap: 4px;
+}
+
+.theme-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.theme-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.theme-share {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft, #eef2ff);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.theme-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: #e5e7eb;
+  overflow: hidden;
+}
+
+.theme-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.theme-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.highlight-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.highlight-list li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #374151;
+  font-style: italic;
+}
+
+.highlight-list li svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--accent);
 }
 
 /* Ringkasan */

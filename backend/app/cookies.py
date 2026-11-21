@@ -7,38 +7,52 @@ Sumber dibaca dengan prioritas:
    sudah masuk ke ``.gitignore``.
 3. Daftar kosong — scraper tetap berjalan tanpa cookie (mode guest).
 
-Cookie bersifat sensitif dan bersifat session. Perbarui file JSON lokal Anda
-sendiri saat cookie kedaluwarsa; jangan pernah meng-commit-nya ke repository.
+Format yang diterima:
+- array cookie langsung, atau
+- hasil ekspor Cookie-Editor / EditThisCookie:
+  ``{"url": "https://www.tiktok.com", "cookies": [...]}``
+
+Cookie bersifat sensitif dan session. Perbarui file JSON lokal Anda sendiri
+saat kedaluwarsa; jangan pernah meng-commit-nya ke repository.
 """
 
 import json
 import logging
 import os
 
+from .config import settings
+
 logger = logging.getLogger(__name__)
 
 
+def _extract_cookies(payload) -> list:
+    """Terima array langsung atau objek hasil ekspor ekstensi browser."""
+    if isinstance(payload, list):
+        return payload
+    if isinstance(payload, dict) and isinstance(payload.get("cookies"), list):
+        return payload["cookies"]
+    return []
+
+
 def _load_cookies():
-    raw_json = os.getenv("TIKTOK_COOKIES_JSON", "").strip()
+    raw_json = settings.TIKTOK_COOKIES_JSON.strip()
     if raw_json:
         try:
-            cookies = json.loads(raw_json)
-            if isinstance(cookies, list):
+            cookies = _extract_cookies(json.loads(raw_json))
+            if cookies:
                 return cookies
-            logger.warning("TIKTOK_COOKIES_JSON bukan sebuah list, diabaikan.")
+            logger.warning("TIKTOK_COOKIES_JSON tidak mengandung daftar cookie.")
         except json.JSONDecodeError as exc:
             logger.warning("TIKTOK_COOKIES_JSON tidak valid: %s", exc)
 
-    path = os.getenv("TIKTOK_COOKIES_FILE") or os.path.join(
-        os.path.dirname(__file__), "cookies.json"
-    )
+    path = settings.cookies_file
     if os.path.isfile(path):
         try:
             with open(path, "r", encoding="utf-8") as file:
-                cookies = json.load(file)
-            if isinstance(cookies, list):
+                cookies = _extract_cookies(json.load(file))
+            if cookies:
                 return cookies
-            logger.warning("Isi %s bukan sebuah list, diabaikan.", path)
+            logger.warning("Isi %s tidak mengandung daftar cookie.", path)
         except (OSError, json.JSONDecodeError) as exc:
             logger.warning("Gagal memuat cookies dari %s: %s", path, exc)
     else:

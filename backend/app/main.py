@@ -1,16 +1,19 @@
 """API FastAPI untuk Social Search."""
 
+import json
 import logging
 from contextlib import asynccontextmanager
 
-from bson import ObjectId
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Query
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import jobs
-from .config import CORS_ORIGINS
-from .database import ensure_indexes, find_documents
+from .config import CORS_ORIGINS, settings
+from .database import db, ensure_indexes, find_documents
+from .insights import get_insights
 from .scrapper import search_video
+from .serializers import fix_objectid
+from .tasks import run_scrape_job
 
 logging.basicConfig(
     level=logging.INFO,
@@ -37,35 +40,6 @@ app.add_middleware(
 )
 
 
-def fix_objectid(data):
-    """Ubah ObjectId MongoDB menjadi string agar bisa di-serialize JSON."""
-    if isinstance(data, list):
-        return [fix_objectid(item) for item in data]
-    if isinstance(data, dict):
-        return {
-            key: str(value) if isinstance(value, ObjectId) else fix_objectid(value)
-            for key, value in data.items()
-        }
-    return data
-
-
-def run_search_job(job_id: str, keyword: str) -> None:
-    """Dijalankan BackgroundTasks, terpisah dari request HTTP."""
-    jobs.set_running(job_id)
-    try:
-        cached = find_documents({"keyword": keyword})
-        if cached:
-            data, source = fix_objectid(cached), "cache"
-        else:
-            result = search_video(keyword)
-            if not result:
-                raise RuntimeError("Tidak ada data ditemukan untuk keyword ini.")
-            data, source = fix_objectid(result), "scraper"
-        keyword_found = any(item.get("keyword") == keyword for item in data)
-        jobs.set_done(job_id, data, source, keyword_found=keyword_found)
-    except Exception as exc:
-        logger.exception("Job %s gagal untuk keyword %r", job_id, keyword)
-        jobs.set_failed(job_id, str(exc))
 
 
 @app.get("/")
@@ -103,7 +77,16 @@ def start_search(
         return {"status": "accepted", "job_id": active.id, "reused": True}
 
     job = jobs.create_job(keyword)
-    background_tasks.add_task(run_search_job, job.id, keyword)
+
+    if settings.celery_enabled:
+        # Produksi: kirim ke worker yang berjalan di proses terpisah.
+        from .celery_app import scrape_task
+
+        scrape_task.delay(job.id, keyword)
+    else:
+        # Development: jalankan di thread BackgroundTasks (tanpa Redis).
+        background_tasks.add_task(run_scrape_job, job.id, keyword)
+
     return {"status": "accepted", "job_id": job.id, "reused": False}
 
 
@@ -144,3 +127,98 @@ def search(keyword: str = Query(..., min_length=1)):
 def get_video(video_id: str = Query(...)):
     data = find_documents({"video_id": video_id})
     return {"status": "success", "data": fix_objectid(data)}
+
+
+@app.get("/video/{video_id}/insights")
+def get_video_insights(video_id: str):
+    """Insight AI (tema + ringkasan + kutipan) untuk satu video.
+
+    Di-cache di MongoDB setelah digenerate pertama kali.
+    """
+    try:
+        return get_insights(video_id)
+    except RuntimeError as exc:
+        message = str(exc)
+        if "LLM_API_KEY" in message:
+            raise HTTPException(status_code=503, detail=message)
+        if "tidak ditemukan" in message:
+            raise HTTPException(status_code=404, detail=message)
+        raise HTTPException(status_code=502, detail="Gagal memuat insight.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail="Respons LLM tidak valid.") from exc
+    except Exception as exc:  # noqa: BLE001 - balas error generik
+        logger.exception("Insight gagal untuk video %s", video_id)
+        raise HTTPException(status_code=502, detail="Gagal memuat insight.") from exc
+
+
+@app.post("/analyze/upload")
+async def analyze_upload_endpoint(
+    file: UploadFile = File(...),
+    source_name: str = Form(""),
+):
+    """Analisis sentimen komentar dari file CSV/JSON (tanpa scraping).
+
+    Alternatif legal & stabil bila scraping TikTok tidak memungkinkan.
+    Kolom teks yang dikenali: text, comment, komentar, isi, content, caption.
+    """
+    from .upload import analyze_upload
+
+    content = await file.read()
+    if len(content) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="File terlalu besar (maks 5 MB).")
+    try:
+        result = analyze_upload(file.filename or "comments.csv", content, source_name)
+    except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"status": "success", "data": result}
+
+
+@app.get("/analyze/{upload_id}")
+def get_upload_result(upload_id: str):
+    """Ambil kembali hasil analisis upload yang sudah tersimpan."""
+    from .upload import get_upload
+
+    data = get_upload(upload_id)
+    if data is None:
+        raise HTTPException(status_code=404, detail="Hasil upload tidak ditemukan.")
+    return {"status": "success", "data": data}
+
+
+@app.get("/keywords")
+def list_keywords():
+    """Daftar keyword yang sudah punya data di database (untuk testing cepat).
+
+    Diurutkan berdasarkan jumlah komentar, jadi keyword dengan hasil paling
+    lengkap muncul lebih dulu. Tidak memicu scraping sama sekali.
+    """
+    try:
+        pipeline = [
+            {
+                "$group": {
+                    "_id": "$keyword",
+                    "videos": {"$sum": 1},
+                    "comments": {
+                        "$sum": {"$size": {"$ifNull": ["$comment_analyzed", []]}}
+                    },
+                }
+            },
+            {"$match": {"_id": {"$nin": [None, ""]}}},
+            {"$sort": {"comments": -1, "videos": -1}},
+            {"$limit": 8},
+        ]
+        rows = list(db[settings.COLLECTION_NAME].aggregate(pipeline))
+    except Exception as exc:  # pragma: no cover - tergantung lingkungan
+        logger.exception("Gagal mengambil daftar keyword: %s", exc)
+        return {"status": "success", "data": []}
+
+    return {
+        "status": "success",
+        "data": [
+            {
+                "keyword": row["_id"],
+                "videos": row.get("videos", 0),
+                "comments": row.get("comments", 0),
+            }
+            for row in rows
+        ],
+    }

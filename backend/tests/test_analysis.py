@@ -20,6 +20,10 @@ from app.analysis.analysis_comment import (
         ("sakit hati", "negatif"),
         ("murah hati", "positif"),
         ("😂", "positif"),
+        # Kasus yang sebelumnya salah dilabeli netral pada data demo.
+        ("Bpk Wapres Gibran mmg THEBEST 👍👍❤❤🥰🥰", "positif"),
+        ("mantap bwi dikunjungi b gebenuur SM Wakli capres", "positif"),
+        ("pelayanan jelek banget 👎", "negatif"),
     ],
 )
 def test_sentimen(text, expected):

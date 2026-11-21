@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React, { useState, useEffect, useMemo } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   FaSearch,
   FaArrowLeft,
@@ -8,7 +8,9 @@ import {
   FaExclamationCircle,
   FaInbox,
   FaInfoCircle,
+  FaChartPie,
 } from "react-icons/fa";
+import LoadingPanel from "./LoadingPanel";
 import "./Hasil.css";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/+$/, "");
@@ -41,20 +43,61 @@ const summarize = (item) => {
   };
 };
 
+const aggregateResults = (results) => {
+  const totals = results.reduce(
+    (acc, item) => {
+      const stats = summarize(item);
+      acc.komentar += stats.total;
+      acc.positif += stats.positif;
+      acc.negatif += stats.negatif;
+      acc.netral += stats.netral;
+      return acc;
+    },
+    { komentar: 0, positif: 0, negatif: 0, netral: 0 }
+  );
+  const percent = (value) =>
+    totals.komentar ? Math.round((value / totals.komentar) * 100) : 0;
+  return {
+    video: results.length,
+    ...totals,
+    persenPositif: percent(totals.positif),
+    persenNegatif: percent(totals.negatif),
+    persenNetral: percent(totals.netral),
+  };
+};
+
+const SORT_OPTIONS = [
+  { value: "relevan", label: "Paling relevan" },
+  { value: "komentar", label: "Komentar terbanyak" },
+  { value: "positif", label: "Paling positif" },
+  { value: "negatif", label: "Paling negatif" },
+];
+
 const Hasil = () => {
+  const [searchParams] = useSearchParams();
+  const keywordParam = searchParams.get("keyword") || "";
+
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [keyword, setKeyword] = useState("");
+  const [keyword, setKeyword] = useState(keywordParam);
   const [error, setError] = useState(null);
   const [keywordFound, setKeywordFound] = useState(true);
   const [attempt, setAttempt] = useState(0);
+  const [sortBy, setSortBy] = useState("relevan");
   const navigate = useNavigate();
 
   useEffect(() => {
-    const lastKeyword = sessionStorage.getItem("lastKeyword") || "";
+    // Prioritas: URL → sessionStorage → localStorage (tahan refresh & bookmark).
+    const lastKeyword =
+      keywordParam ||
+      sessionStorage.getItem("lastKeyword") ||
+      localStorage.getItem("lastKeyword") ||
+      "";
     setKeyword(lastKeyword);
     setError(null);
     setKeywordFound(true);
+    setResults([]);
+    localStorage.setItem("lastKeyword", lastKeyword);
 
     if (!lastKeyword) {
       setLoading(false);
@@ -120,7 +163,23 @@ const Hasil = () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [attempt]);
+  }, [keywordParam, attempt]);
+
+  const aggregate = useMemo(() => aggregateResults(results), [results]);
+
+  const sortedResults = useMemo(() => {
+    const list = [...results];
+    if (sortBy === "komentar") {
+      return list.sort((a, b) => summarize(b).total - summarize(a).total);
+    }
+    if (sortBy === "positif") {
+      return list.sort((a, b) => summarize(b).persenPositif - summarize(a).persenPositif);
+    }
+    if (sortBy === "negatif") {
+      return list.sort((a, b) => summarize(b).persenNegatif - summarize(a).persenNegatif);
+    }
+    return list;
+  }, [results, sortBy]);
 
   const handleDetail = (item) => {
     sessionStorage.setItem("detailVideo", JSON.stringify(item));
@@ -158,7 +217,7 @@ const Hasil = () => {
           <p>
             {loading
               ? "Mencari video dan menganalisis komentar…"
-              : `${results.length} video ditemukan`}
+              : `${aggregate.video} video • ${aggregate.komentar} komentar dianalisis`}
           </p>
         </div>
 
@@ -166,7 +225,15 @@ const Hasil = () => {
           <p className="demo-note">
             <FaInfoCircle aria-hidden="true" />
             Mode demo — data yang ditampilkan adalah contoh hasil scraping, bukan hasil real-time.
-            Detail lengkap ada di <a href="https://github.com/mhmmd-naufl/social_searchv2/blob/main/DATA_NOTICE.md" target="_blank" rel="noopener noreferrer">DATA_NOTICE.md</a>.
+            Detail lengkap ada di{" "}
+            <a
+              href="https://github.com/mhmmd-naufl/social_searchv2/blob/main/DATA_NOTICE.md"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              DATA_NOTICE.md
+            </a>
+            .
           </p>
         )}
 
@@ -178,18 +245,7 @@ const Hasil = () => {
           </p>
         )}
 
-        {loading && (
-          <div className="skeleton-list" aria-label="Memuat hasil">
-            {[0, 1, 2].map((index) => (
-              <div className="skeleton-card" key={index}>
-                <div className="skeleton-line short" />
-                <div className="skeleton-line" />
-                <div className="skeleton-line medium" />
-                <div className="skeleton-line medium" />
-              </div>
-            ))}
-          </div>
-        )}
+        {loading && <LoadingPanel />}
 
         {error && (
           <div className="state-card error" role="alert">
@@ -218,96 +274,150 @@ const Hasil = () => {
         )}
 
         {!loading && !error && results.length > 0 && (
-          <div className="result-list">
-            {results.map((item) => {
-              const stats = summarize(item);
-              const preview = (item.comment_analyzed || []).slice(0, 4);
+          <>
+            <section className="global-summary" aria-label="Ringkasan seluruh hasil">
+              <div className="global-summary-head">
+                <span className="global-summary-icon">
+                  <FaChartPie aria-hidden="true" />
+                </span>
+                <div>
+                  <span className="stats-label">Ringkasan keseluruhan</span>
+                  <strong>
+                    {aggregate.video} video · {aggregate.komentar} komentar
+                  </strong>
+                </div>
+              </div>
+              <div
+                className="stacked-bar"
+                role="img"
+                aria-label={`Positif ${aggregate.persenPositif}%, negatif ${aggregate.persenNegatif}%, netral ${aggregate.persenNetral}%`}
+              >
+                <span className="segment positif" style={{ width: `${aggregate.persenPositif}%` }} />
+                <span className="segment negatif" style={{ width: `${aggregate.persenNegatif}%` }} />
+                <span className="segment netral" style={{ width: `${aggregate.persenNetral}%` }} />
+              </div>
+              <ul className="global-legend">
+                <li>
+                  <span className="dot positif" aria-hidden="true" /> Positif{" "}
+                  <b>{aggregate.positif} ({aggregate.persenPositif}%)</b>
+                </li>
+                <li>
+                  <span className="dot negatif" aria-hidden="true" /> Negatif{" "}
+                  <b>{aggregate.negatif} ({aggregate.persenNegatif}%)</b>
+                </li>
+                <li>
+                  <span className="dot netral" aria-hidden="true" /> Netral{" "}
+                  <b>{aggregate.netral} ({aggregate.persenNetral}%)</b>
+                </li>
+              </ul>
+            </section>
 
-              return (
-                <article className={`result-card ${stats.dominant}`} key={item.video_id}>
-                  <div className="card-main">
-                    <div className="card-top">
-                      <div className="author">
-                        <span className="avatar" aria-hidden="true">
-                          {(item.author || "?").slice(0, 1).toUpperCase()}
-                        </span>
-                        <div>
-                          <strong>@{item.author || "unknown"}</strong>
-                          <small>Kata kunci: {item.keyword}</small>
-                        </div>
-                      </div>
-                      <span className={`sentiment-badge ${stats.dominant}`}>
-                        {stats.dominant}
-                      </span>
-                    </div>
+            <div className="result-toolbar">
+              <label htmlFor="sort-hasil">Urutkan</label>
+              <select
+                id="sort-hasil"
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value)}
+              >
+                {SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-                    <p className="desc">{item.desc}</p>
+            <div className="result-list">
+              {sortedResults.map((item) => {
+                const stats = summarize(item);
+                const preview = (item.comment_analyzed || []).slice(0, 3);
 
-                    <a
-                      className="video-link"
-                      href={item.video_link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Lihat video di TikTok <FaExternalLinkAlt aria-hidden="true" />
-                    </a>
-
-                    <div className="comment-preview">
-                      <span className="section-label">Komentar teratas</span>
-                      {preview.length > 0 ? (
-                        preview.map((comment, index) => (
-                          <div key={index} className="comment-line">
-                            <span className={`dot ${comment.sentiment}`} aria-hidden="true" />
-                            <span className="comment-text">{comment.text}</span>
-                            <span className={`comment-tag ${comment.sentiment}`}>
-                              {comment.sentiment}
-                            </span>
+                return (
+                  <article className={`result-card ${stats.dominant}`} key={item.video_id}>
+                    <div className="card-main">
+                      <div className="card-top">
+                        <div className="author">
+                          <span className="avatar" aria-hidden="true">
+                            {(item.author || "?").slice(0, 1).toUpperCase()}
+                          </span>
+                          <div>
+                            <strong>@{item.author || "unknown"}</strong>
+                            <small>Kata kunci: {item.keyword}</small>
                           </div>
-                        ))
-                      ) : (
-                        <p className="muted">Belum ada komentar yang termuat.</p>
-                      )}
+                        </div>
+                        <span className={`sentiment-badge ${stats.dominant}`}>
+                          {stats.dominant}
+                        </span>
+                      </div>
+
+                      <p className="desc">{item.desc}</p>
+
+                      <a
+                        className="video-link"
+                        href={item.video_link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Lihat video di TikTok <FaExternalLinkAlt aria-hidden="true" />
+                      </a>
+
+                      <div className="comment-preview">
+                        <span className="section-label">Komentar teratas</span>
+                        {preview.length > 0 ? (
+                          preview.map((comment, index) => (
+                            <div key={index} className="comment-line">
+                              <span className={`dot ${comment.sentiment}`} aria-hidden="true" />
+                              <span className="comment-text">{comment.text}</span>
+                              <span className={`comment-tag ${comment.sentiment}`}>
+                                {comment.sentiment}
+                              </span>
+                            </div>
+                          ))
+                        ) : (
+                          <p className="muted">Belum ada komentar yang termuat.</p>
+                        )}
+                      </div>
+
+                      <button type="button" className="primary-button" onClick={() => handleDetail(item)}>
+                        Lihat analisis lengkap <FaArrowRight aria-hidden="true" />
+                      </button>
                     </div>
 
-                    <button type="button" className="primary-button" onClick={() => handleDetail(item)}>
-                      Lihat analisis lengkap <FaArrowRight aria-hidden="true" />
-                    </button>
-                  </div>
+                    <aside className="card-stats">
+                      <span className="stats-label">Ringkasan sentimen</span>
+                      <strong className="stats-total">{stats.total}</strong>
+                      <span className="stats-caption">komentar dianalisis</span>
 
-                  <aside className="card-stats">
-                    <span className="stats-label">Ringkasan sentimen</span>
-                    <strong className="stats-total">{stats.total}</strong>
-                    <span className="stats-caption">komentar dianalisis</span>
+                      <div
+                        className="stacked-bar"
+                        role="img"
+                        aria-label={`Positif ${stats.persenPositif}%, negatif ${stats.persenNegatif}%, netral ${stats.persenNetral}%`}
+                      >
+                        <span className="segment positif" style={{ width: `${stats.persenPositif}%` }} />
+                        <span className="segment negatif" style={{ width: `${stats.persenNegatif}%` }} />
+                        <span className="segment netral" style={{ width: `${stats.persenNetral}%` }} />
+                      </div>
 
-                    <div
-                      className="stacked-bar"
-                      role="img"
-                      aria-label={`Positif ${stats.persenPositif}%, negatif ${stats.persenNegatif}%, netral ${stats.persenNetral}%`}
-                    >
-                      <span className="segment positif" style={{ width: `${stats.persenPositif}%` }} />
-                      <span className="segment negatif" style={{ width: `${stats.persenNegatif}%` }} />
-                      <span className="segment netral" style={{ width: `${stats.persenNetral}%` }} />
-                    </div>
-
-                    <ul className="stats-legend">
-                      <li>
-                        <span className="dot positif" aria-hidden="true" />
-                        Positif <b>{stats.positif} ({stats.persenPositif}%)</b>
-                      </li>
-                      <li>
-                        <span className="dot negatif" aria-hidden="true" />
-                        Negatif <b>{stats.negatif} ({stats.persenNegatif}%)</b>
-                      </li>
-                      <li>
-                        <span className="dot netral" aria-hidden="true" />
-                        Netral <b>{stats.netral} ({stats.persenNetral}%)</b>
-                      </li>
-                    </ul>
-                  </aside>
-                </article>
-              );
-            })}
-          </div>
+                      <ul className="stats-legend">
+                        <li>
+                          <span className="dot positif" aria-hidden="true" />
+                          Positif <b>{stats.positif} ({stats.persenPositif}%)</b>
+                        </li>
+                        <li>
+                          <span className="dot negatif" aria-hidden="true" />
+                          Negatif <b>{stats.negatif} ({stats.persenNegatif}%)</b>
+                        </li>
+                        <li>
+                          <span className="dot netral" aria-hidden="true" />
+                          Netral <b>{stats.netral} ({stats.persenNetral}%)</b>
+                        </li>
+                      </ul>
+                    </aside>
+                  </article>
+                );
+              })}
+            </div>
+          </>
         )}
       </main>
     </>
