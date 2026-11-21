@@ -3,7 +3,7 @@
 [![CI](https://github.com/mhmmd-naufl/social_searchv2/actions/workflows/ci.yml/badge.svg)](https://github.com/mhmmd-naufl/social_searchv2/actions/workflows/ci.yml)
 
 Pencarian konten TikTok dengan analisis sentimen komentar berbasis leksikon
-Bahasa Indonesia. Versi awal dibangun saat **magang semester**, lalu disusun
+Bahasa Indonesia. Versi awal dibangun saat **magang semester 6**, lalu disusun
 ulang dan diperbarui sebagai proyek portofolio.
 
 ---
