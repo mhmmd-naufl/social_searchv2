@@ -17,7 +17,7 @@ per kartu tanpa ringkasan keseluruhan.
 Beberapa waktu kemudian kode ditinjau lagi. Beberapa keputusan lama sudah tidak
 nyaman dipertahankan: chromedriver wajib dipasang manual, job hilang saat
 proses restart, dan alur pakainya masih kaku. Bagian-bagian itu lalu dibangun
-kembali. Versi di repositori ini adalah hasil penyempurnaan itu — bukan versi
+kembali. Versi di repositori ini adalah hasil penyempurnaan itu, bukan versi
 magang yang dibiarkan apa adanya.
 
 ## Yang berubah
@@ -35,14 +35,14 @@ magang yang dibiarkan apa adanya.
 
 ## Pertimbangan teknis
 
-- **Playwright menggantikan Selenium** — tidak ada lagi path chromedriver yang
-  perlu disiapkan, dan selector TikTok yang sering berubah lebih mudah dijaga.
-- **Scraping dipisah dari API** — ketika TikTok memblokir atau cookie
-  kedaluwarsa, yang terdampak hanya worker, bukan web app.
-- **Jalur upload disediakan** — scraping tidak selalu bisa diandalkan, jadi
+- **Playwright menggantikan Selenium.** Path chromedriver tidak perlu disiapkan
+  lagi, dan selector TikTok yang sering berubah lebih mudah dijaga.
+- **Scraping dipisah dari API.** Saat TikTok memblokir atau cookie kedaluwarsa,
+  yang terdampak hanya worker, bukan web app.
+- **Jalur upload disediakan.** Scraping tidak selalu bisa diandalkan, jadi
   analisis komentar juga bisa masuk lewat CSV/JSON tanpa login TikTok.
-- **Leksikon tetap inti, LLM sebagai pelengkap** — analisis dasar cepat dan
-  gratis; model bahasa dipakai hanya untuk merangkum tema.
+- **Leksikon tetap inti, LLM sebagai pelengkap.** Analisis dasar cepat dan
+  gratis. Model bahasa dipakai hanya untuk merangkum tema.
 
 ## Stack
 
@@ -127,7 +127,7 @@ npm run build
 
 ## Penulis
 
-Muhammad Naufal Aulia — [github.com/mhmmd-naufl](https://github.com/mhmmd-naufl)
+Muhammad Naufal Aulia ([github.com/mhmmd-naufl](https://github.com/mhmmd-naufl))
 
 Dokumentasi lain: [panduan deploy](DEPLOYMENT.md) dan
 [catatan data scraping](DATA_NOTICE.md).
