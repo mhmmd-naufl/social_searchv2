@@ -2,9 +2,26 @@
 
 [![CI](https://github.com/mhmmd-naufl/social_searchv2/actions/workflows/ci.yml/badge.svg)](https://github.com/mhmmd-naufl/social_searchv2/actions/workflows/ci.yml)
 
+<p align="center">
+  <img src="assets/hero.png" alt="Tampilan Social Search: halaman utama, hasil pencarian, detail video, dan upload" width="900">
+</p>
+
 Pencarian konten TikTok dengan analisis sentimen komentar berbasis leksikon
 Bahasa Indonesia. Versi awal dibangun saat **magang semester 6**, lalu disusun
 ulang dan diperbarui sebagai proyek portofolio.
+
+## Tampilan
+
+<table>
+  <tr>
+    <td width="50%"><img src="assets/home.png" alt="Halaman utama pencarian"></td>
+    <td width="50%"><img src="assets/hasil.png" alt="Halaman hasil pencarian dengan ringkasan sentimen"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/detail.png" alt="Halaman detail video dan analisis komentar"></td>
+    <td width="50%"><img src="assets/upload.png" alt="Halaman upload CSV/JSON untuk analisis komentar"></td>
+  </tr>
+</table>
 
 ---
 
