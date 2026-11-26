@@ -8,7 +8,7 @@
   - Footer `Generated with ...` di pesan commit.
   - Author/committer email bot atau noreply bot di commit.
 - Pesan commit harus ditulis sebagai milik pemilik repo, tanpa atribusi AI.
-- Identitas git yang benar (repo ini, via `git config` lokal):
+- Identitas git yang benar (global dan repo ini):
   - `user.name`: `mhmmd-naufl`
   - `user.email`: `novalqwerty15@gmail.com`
   - GitHub account: `mhmmd-naufl` (noreply email: `113650411+mhmmd-naufl@users.noreply.github.com`)
